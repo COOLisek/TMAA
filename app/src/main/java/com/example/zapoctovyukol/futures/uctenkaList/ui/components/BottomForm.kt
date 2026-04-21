@@ -16,8 +16,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -44,7 +42,6 @@ import androidx.core.content.ContextCompat
 import androidx.core.content.FileProvider
 import coil.compose.AsyncImage
 import com.example.zapoctovyukol.futures.uctenkaList.ui.UctenkaListViewModel
-import kotlinx.coroutines.launch
 import java.io.File
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -56,27 +53,21 @@ fun AddReceiptBottomSheet(
     val context = LocalContext.current
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     val scope = rememberCoroutineScope()
-    val scrollState = rememberScrollState()
 
     val isUploading by viewModel.isUploading.collectAsState()
+    val name by viewModel.name.collectAsState()
     val selectedDate by viewModel.formSelectedDate.collectAsState()
-
-    var name by rememberSaveable { mutableStateOf("") }
-    // capturedUriString drží URI pouze úspěšně vyfoceného obrázku
-    var capturedUriString by rememberSaveable { mutableStateOf<String?>(null) }
-    // tempUriString drží URI rozpracovaného focení
-    var tempUriString by rememberSaveable { mutableStateOf<String?>(null) }
-    var selectedCategoryId by rememberSaveable { mutableStateOf<Int?>(null) }
-
-    val capturedUri = capturedUriString?.let { Uri.parse(it) }
+    val selectedCategoryId by viewModel.formSelectedCategoryId.collectAsState()
+    val capturedUri by viewModel.formImageUri.collectAsState()
     val categoriesList by viewModel.categories.collectAsState()
+
+    var tempUriString by rememberSaveable { mutableStateOf<String?>(null) }
 
     val cameraLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.TakePicture()
     ) { success ->
-        if (success) {
-            // Až teď, když víme, že se fotka uložila, ji zobrazíme
-            capturedUriString = tempUriString
+        if (success && tempUriString != null) {
+            viewModel.onImageCaptured(Uri.parse(tempUriString))
         }
     }
 
@@ -98,7 +89,6 @@ fun AddReceiptBottomSheet(
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(16.dp)
-                .verticalScroll(scrollState)
                 .imePadding(),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
@@ -108,15 +98,17 @@ fun AddReceiptBottomSheet(
                 modifier = Modifier.padding(bottom = 16.dp)
             )
 
+            // Název účteky - text field
             OutlinedTextField(
                 value = name,
-                onValueChange = { name = it },
+                onValueChange = { viewModel.onNameChange(it) },
                 label = { Text("Název") },
                 modifier = Modifier.fillMaxWidth()
             )
 
             Spacer(modifier = Modifier.height(16.dp))
 
+            // Zobrazení vyfoceného obrázku
             if (capturedUri != null) {
                 Box(
                     modifier = Modifier
@@ -134,6 +126,7 @@ fun AddReceiptBottomSheet(
                 }
             }
 
+            // Tlačtítko pro zapnutí fotoaparátu
             OutlinedButton(
                 onClick = {
                     val permissionCheck =
@@ -153,6 +146,7 @@ fun AddReceiptBottomSheet(
 
             Spacer(modifier = Modifier.height(16.dp))
 
+            // Datum účtenky - date picker
             DatePickerField(
                 label = "Datum",
                 selectedDate = selectedDate,
@@ -163,36 +157,28 @@ fun AddReceiptBottomSheet(
 
             Spacer(modifier = Modifier.height(16.dp))
 
+            // Kategorie účtenky - dropdown
             DropdownMenu(
                 label = "Kategorie",
                 options = categoriesList,
                 viewModel = viewModel,
                 onCategorySelected = { id ->
-                    selectedCategoryId = id
+                    viewModel.onCategoryChanged(id)
                 }
             )
 
             Spacer(modifier = Modifier.height(24.dp))
 
+            // Tlačtítko pro uložení účtenky (když se narhává tak je tam loading)
             if (isUploading) {
                 CircularProgressIndicator()
                 Text("Ukládám...")
             } else {
                 Button(
                     modifier = Modifier.fillMaxWidth(),
-                    enabled = name.isNotBlank() && capturedUri != null && selectedCategoryId != null,
+                    enabled = name.isNotBlank() && capturedUri != null && selectedCategoryId != 0,
                     onClick = {
-                        viewModel.addReceipt(
-                            name = name,
-                            date = selectedDate ?: System.currentTimeMillis(),
-                            category = selectedCategoryId ?: 0,
-                            imageUri = capturedUri!!,
-                            onComplete = {
-                                scope.launch { sheetState.hide() }.invokeOnCompletion {
-                                    onDismissRequest()
-                                }
-                            }
-                        )
+                        viewModel.addReceipt()
                     }
                 ) {
                     Text("Uložit")
@@ -204,9 +190,7 @@ fun AddReceiptBottomSheet(
 }
 
 fun createTempImageUri(context: Context): Uri {
-    // createTempFile už soubor vytvoří, není třeba volat createNewFile()
     val tempFile = File.createTempFile("uctenka_", ".jpg", context.cacheDir)
-    
     return FileProvider.getUriForFile(
         context,
         "${context.packageName}.provider",

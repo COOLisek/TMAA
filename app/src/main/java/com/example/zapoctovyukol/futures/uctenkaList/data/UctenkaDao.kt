@@ -13,6 +13,7 @@ interface UctenkaDao {
     @Query("SELECT * FROM uctenky")
     fun getAllItems(): Flow<List<UctenkyItem>>
 
+    // vrací id kategorií které jsou přiřazené nějáké účtence
     @Query("SELECT category FROM uctenky")
     fun getAllItemsCategoryId(): Flow<List<Int>>
 

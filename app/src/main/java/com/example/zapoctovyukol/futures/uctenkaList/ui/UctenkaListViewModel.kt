@@ -34,7 +34,7 @@ class UctenkaListViewModel(
     // Vybraná kategorie - Drží stavy
     val selectedCategoryId = MutableStateFlow(0)
 
-    //  Seznam všech účtenek, kde se vybírají podle kategorie filt
+    //  Seznam všech účtenek, kde se vybíají podle kategorie filt
     val uctenky: StateFlow<List<UctenkyItem>> = combine(
         repository.allItems,
         selectedCategoryId
@@ -93,13 +93,13 @@ class UctenkaListViewModel(
     // Funkce na výběr účtenky
     fun onSelectUctenka(uctenka: UctenkyItem) {
         selectedUctenka.value = uctenka
-        fetchQuote() // Načteme moudro při výběru účtenky
+        fetchCitaci() // Načteme moudro při výběru účtenky
     }
 
     // Funkce na zavření detailu
     fun onDismissDetailSheet() {
         selectedUctenka.value = null
-        quoteResponse.value = "" // Resetujeme moudro
+        citace.value = "" // Resetujeme moudro
     }
 
     //
@@ -157,38 +157,51 @@ class UctenkaListViewModel(
         formSelectedDate.value = newDate
     }
 
-    // Funkce pro uložení účtenky
-    fun addReceipt(
-        name: String,
-        date: Long,
-        category: Int,
-        imageUri: android.net.Uri?,
-        onComplete: () -> Unit
-    ) {
-        viewModelScope.launch(Dispatchers.IO) {
+    val name = MutableStateFlow("")
 
+    fun onNameChange(newName: String) {
+        name.value = newName
+    }
+
+    val formSelectedCategoryId = MutableStateFlow(0)
+
+    fun onCategoryChanged(newId: Int) {
+        formSelectedCategoryId.value = newId
+    }
+
+    val formImageUri = MutableStateFlow<android.net.Uri?>(null)
+
+    fun onImageCaptured(uri: android.net.Uri?) {
+        formImageUri.value = uri
+    }
+
+
+    // Funkce pro uložení účtenky bez parametrů (MVVM)
+    fun addReceipt() {
+
+        viewModelScope.launch(Dispatchers.IO) {
             isUploading.value = true
 
-            val imageUrl = imageUri?.let { repository.uploadImage(it) }
+            val imageUrl = formImageUri.value?.let { repository.uploadImage(it, name.value) }
 
             val newItem = UctenkyItem(
-                name = name,
-                date = date,
-                category = category,
+                name = name.value,
+                date = formSelectedDate.value ?: System.currentTimeMillis(),
+                category = formSelectedCategoryId.value,
                 img = imageUrl
                     ?: "https://www.upol.cz/fileadmin/_processed_/f/2/csm_rektorat-duda_21445c892a.jpg"
             )
 
-
             repository.insertUctenka(newItem)
-            //ukládání do firesotre
             repository.saveToFirestore(newItem)
 
-
             launch(Dispatchers.Main) {
-                onComplete()
+                name.value = ""
+                formSelectedDate.value = System.currentTimeMillis()
+                formSelectedCategoryId.value = 0
+                formImageUri.value = null
+                isAddSheetVisible.value = false
             }
-
 
             isUploading.value = false
         }
@@ -198,18 +211,14 @@ class UctenkaListViewModel(
     val isUploading = MutableStateFlow(false)
 
     // Stavy pro API (Kanye West Quotes)
-    val quoteResponse = MutableStateFlow("")
+    val citace = MutableStateFlow("")
 
-
-    fun fetchQuote() {
+    // chci načíst citaci
+    fun fetchCitaci() {
         viewModelScope.launch {
             val apiService = KanyeApiService.instance
-            try {
-                val result = apiService.getQuote()
-                quoteResponse.value = result.quote
-            } catch (e: Exception) {
-                quoteResponse.value = "Nepodařilo se načíst moudro..."
-            }
+            val result = apiService.ziskatCitaci()
+            citace.value = result.quote
         }
     }
 

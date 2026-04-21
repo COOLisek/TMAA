@@ -53,7 +53,7 @@ dependencies {
     implementation(libs.androidx.compose.runtime.livedata)
     implementation(libs.lifecycle.viewmodel.compose)
     implementation(libs.androidx.navigation.compose)
-    
+
     // Room
     implementation(libs.androidx.room.runtime)
     implementation(libs.androidx.room.ktx)
@@ -65,7 +65,7 @@ dependencies {
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-play-services:1.7.3")
     implementation("com.squareup.retrofit2:retrofit:2.9.0")
     implementation("com.squareup.retrofit2:converter-gson:2.9.0")
-
+    implementation("com.google.accompanist:accompanist-permissions:0.31.1-alpha")
 
     // Firebase
     implementation(platform(libs.firebase.bom))

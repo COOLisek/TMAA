@@ -17,6 +17,9 @@ class CategoryListViewModel(
     private val uctenkaRepository: UctenkyRepository
 ) : ViewModel() {
 
+    //
+    //   Vypis všech kategorií
+    //
     val items: StateFlow<List<CategoryItem>> = repository.allItems
         .stateIn(
             scope = viewModelScope,
@@ -24,6 +27,9 @@ class CategoryListViewModel(
             initialValue = emptyList()
         )
 
+    //
+    // Vrací id kategorií které mají aspoň jednu účtenku
+    //
     val categorySelected: StateFlow<List<Int>> = uctenkaRepository.allItemsCategoryIds
         .stateIn(
             scope = viewModelScope,
@@ -32,6 +38,9 @@ class CategoryListViewModel(
         )
 
 
+    //
+    //  Přidá kategorii do databáze
+    //
     fun addItem(name: String) {
         if (name.isNotBlank()) {
             viewModelScope.launch(Dispatchers.IO) {
@@ -40,6 +49,9 @@ class CategoryListViewModel(
         }
     }
 
+    //
+    //   Funkce na odstranění kategorie z databáze
+    //
     fun removeItem(item: CategoryItem) {
         viewModelScope.launch(Dispatchers.IO) {
             repository.deleteItem(item)
